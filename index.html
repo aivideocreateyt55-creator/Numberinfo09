@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DYNAMO V15 - SECURE TERMINAL</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;700&display=swap');
+        
+        body { 
+            background: #f0f2f5; 
+            color: #1a1a1a; 
+            font-family: 'Rajdhani', sans-serif; 
+            height: 100vh; 
+            margin: 0;
+            overflow: hidden; 
+            user-select: none; 
+        }
+
+        .btn-premium { 
+            background: linear-gradient(135deg, #6366f1, #a855f7); 
+            color: white; 
+            border-radius: 12px; 
+            transition: 0.3s; 
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3); 
+        }
+
+        .glass-card { 
+            background: white; 
+            border-radius: 20px; 
+            border: 1px solid #ffffff; 
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05); 
+        }
+
+        .input-box { 
+            background: #f8fafc; 
+            border: 2px solid #e2e8f0; 
+            border-radius: 15px; 
+            padding: 15px; 
+            text-align: center; 
+            font-weight: 700; 
+            font-size: 20px; 
+            outline: none; 
+            width: 100%; 
+            color: #4f46e5; 
+        }
+
+        .loader-overlay { 
+            position: fixed; 
+            inset: 0; 
+            background: rgba(15, 23, 42, 0.98); 
+            z-index: 10000; 
+            display: none; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center; 
+            color: white; 
+        }
+
+        .result-card { 
+            background: white; 
+            border-radius: 15px; 
+            padding: 15px; 
+            margin-bottom: 15px; 
+            border-left: 5px solid #6366f1; 
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05); 
+        }
+    </style>
+</head>
+<body>
+
+    <div id="loading" class="loader-overlay">
+        <i class="fas fa-fingerprint text-7xl animate-pulse text-indigo-500"></i>
+        <p class="mt-6 font-bold tracking-[4px] uppercase text-sm">Initializing System...</p>
+    </div>
+
+    <div id="login-page" class="h-screen flex flex-col justify-center items-center p-6">
+        <div class="glass-card w-full max-w-sm p-10 text-center">
+            <h1 class="text-4xl font-black text-indigo-700 italic mb-2">DYNAMO V15</h1>
+            <p class="text-[10px] font-bold text-slate-400 tracking-[5px] uppercase mb-8">Secure Terminal Access</p>
+            <input type="text" id="accessKey" placeholder="LICENSE KEY" class="input-box mb-6">
+            <button onclick="handleLogin()" class="btn-premium w-full py-4 font-bold uppercase">Verify Access</button>
+        </div>
+    </div>
+
+    <div id="app-main" class="hidden h-screen flex flex-col">
+        <header class="p-5 bg-white flex justify-between items-center border-b">
+            <button onclick="logout()" class="text-red-500"><i class="fas fa-power-off text-xl"></i></button>
+            <div class="bg-indigo-50 px-6 py-2 rounded-2xl border border-indigo-100">
+                <span class="text-[10px] block font-bold text-indigo-400 uppercase text-center">Credits</span>
+                <span id="creditDisp" class="text-indigo-700 font-black text-2xl">--</span>
+            </div>
+            <div class="w-6"></div>
+        </header>
+
+        <div class="p-6 overflow-y-auto flex-grow">
+            <div class="glass-card p-5 mb-8 text-center">
+                <input type="number" id="targetNum" placeholder="9933XXXXXX" class="input-box mb-4">
+                <button onclick="startDeepScan()" class="btn-premium w-full py-4 font-bold uppercase">Start Deep Scan</button>
+            </div>
+            <div id="results" class="pb-10"></div>
+        </div>
+    </div>
+
+    <script>
+        // Firebase Config
+        const firebaseConfig = { 
+            apiKey: "AIzaSyBJ9q5QIHyA7-tlX2b2HjkM0bER-qgEH7w", 
+            databaseURL: "https://rahul-roy-4b4fb-default-rtdb.firebaseio.com" 
+        };
+        firebase.initializeApp(firebaseConfig); 
+        const db = firebase.database();
+
+        function handleLogin() {
+            const k = document.getElementById('accessKey').value.trim();
+            if(!k) return;
+            document.getElementById('loading').style.display = 'flex';
+            
+            db.ref('keys/' + k).once('value', s => {
+                document.getElementById('loading').style.display = 'none';
+                if(s.exists() && s.val().status === 'active') { 
+                    localStorage.setItem('dynamo_key', k); 
+                    showMainApp(k); 
+                } else { 
+                    alert("Invalid or Expired Key!"); 
+                }
+            });
+        }
+
+        function showMainApp(k) {
+            document.getElementById('login-page').style.display = 'none';
+            document.getElementById('app-main').style.display = 'flex';
+            document.getElementById('app-main').classList.remove('hidden');
+            
+            db.ref('keys/' + k).on('value', s => {
+                if(s.exists()) {
+                    document.getElementById('creditDisp').innerText = s.val().limit || 0;
+                }
+            });
+        }
+
+        async function startDeepScan() {
+            const num = document.getElementById('targetNum').value;
+            const k = localStorage.getItem('dynamo_key');
+            if(!num) { alert("Enter number"); return; }
+
+            document.getElementById('loading').style.display = 'flex';
+            try {
+                const res = await fetch(`https://api.b77bf911.workers.dev/mobile?number=${num}`);
+                const data = await res.json();
+                const area = document.getElementById('results');
+                area.innerHTML = "";
+                
+                const records = data.data?.data?.result || data.data || [];
+                
+                if(records.length > 0) {
+                    db.ref('keys/' + k + '/limit').transaction(l => (l || 1) - 1);
+                    records.forEach(item => {
+                        area.innerHTML += `
+                        <div class="result-card">
+                            <div class="text-[10px] font-bold text-indigo-500 uppercase">Full Name</div>
+                            <div class="text-lg font-bold text-slate-800 mb-2">${item.full_name || item.name || 'N/A'}</div>
+                            <div class="text-[10px] font-bold text-indigo-500 uppercase">ID Number</div>
+                            <div class="text-lg font-bold text-slate-800">${item.id_number || item.cnic || 'N/A'}</div>
+                        </div>`;
+                    });
+                } else { 
+                    area.innerHTML = `<div class="text-center font-bold text-slate-400 mt-10">NO RECORD FOUND</div>`; 
+                }
+            } catch(e) { 
+                alert("API Server Error!"); 
+            } finally { 
+                document.getElementById('loading').style.display = 'none'; 
+            }
+        }
+
+        function logout() { 
+            localStorage.removeItem('dynamo_key'); 
+            location.reload(); 
+        }
+
+        // Auto-login check
+        window.onload = () => {
+            const savedKey = localStorage.getItem('dynamo_key');
+            if(savedKey) showMainApp(savedKey);
+        };
+    </script>
+</body>
+</html>
